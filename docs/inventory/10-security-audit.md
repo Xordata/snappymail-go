@@ -17,8 +17,11 @@
 
 ## Наследие upstream (одинаково в PHP, не регресс порта)
 - `dangerDescHtml`: имя папки подставляется в `html:`-биндинг без экранирования (вектор = вредоносное имя папки на IMAP-сервере).
-- Session fixation: PHP не регенерирует session id после логина — Go так же (защита — непредсказуемость ID + SameSite=Strict + Secure).
 - Autoconfig ходит на admin-заданный домен — модель доверия «админ трастится».
+- *(уточнение 18.11)* Ранее отмеченная «session fixation» для 3.0.1 **не подтвердилась**: PHP-сессий в 3.0.1
+  нет вообще (`session_start` в `app/` отсутствует), а auth-cookie `smaccount` генерируется на сервере
+  при логине (`UserAuth.php::SetAuthToken` → `Cookies::setSecure`) — фиксировать нечего. Кука `smctoken` —
+  криптографический ключ (16 random bytes), не идентификатор сессии. Go-порт не использует ни то, ни другое.
 
 ## Заметки для деплоя (пункт deploy-vps)
 1. **nginx → Go**: добавить `proxy_set_header X-Forwarded-Proto $scheme;` (иначе за TLS-терминацией куки без Secure; альтернатива — `labs/cookie_default_secure = On`).

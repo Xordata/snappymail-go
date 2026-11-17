@@ -4,6 +4,8 @@ dist/
 *.exe
 *.zip
 *.asc
+# локальные черновики (не публиковать)
+disclosure/
 __pycache__/
 *.pyc
 server/smgo
