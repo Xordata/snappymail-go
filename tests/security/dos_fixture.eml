@@ -1,0 +1,13 @@
+From: a@example.com
+To: test1@example.com
+Subject: DOS-FIXTURE
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="SMGODOSEMAIL"
+
+--SMGODOSEMAIL
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="bomb.png"
+
+iVBORw0KGgoAAAANSUhEUgAA6mAAAOpgCAIAAAAPsOIVAAAAC0lEQVR4nGNgYAAAAAMAAbitOmMAAAAASUVORK5CYII=
+--SMGODOSEMAIL--

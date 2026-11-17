@@ -1,0 +1,25 @@
+From: attacker@example.com
+To: test1@example.com
+Subject: XSS-FIXTURE-1
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="SMGOXSSBOUNDARY"
+
+--SMGOXSSBOUNDARY
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="te\"st <x>.html"
+
+PGh0bWw+PGJvZHk+PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0PjxtZXRhIGh0dHAtZXF1aXY9InJlZnJlc2giIGNvbnRlbnQ9IjA7dXJsPWh0dHBzOi8vZXZpbC5leGFtcGxlLyI+PGZvcm0gYWN0aW9uPSJodHRwczovL2V2aWwuZXhhbXBsZS8iPjxpbnB1dCBuYW1lPXg+PC9mb3JtPm93bmVkPC9ib2R5PjwvaHRtbD4=
+--SMGOXSSBOUNDARY
+Content-Type: image/svg+xml
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="evil.svg"
+
+PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxmb3JlaWduT2JqZWN0Pjxib2R5IHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hodG1sIj48aW1nIHNyYz0ieCIgb25lcnJvcj0iYWxlcnQoMikiLz48L2JvZHk+PC9mb3JlaWduT2JqZWN0Pjwvc3ZnPg==
+--SMGOXSSBOUNDARY
+Content-Type: text/plain
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="привет мир.txt"
+
+cGxhaW4gdGV4dCBhdHRhY2htZW50Cg==
+--SMGOXSSBOUNDARY--

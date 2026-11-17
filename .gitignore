@@ -1,0 +1,10 @@
+# Боевые данные и артефакты — не для репозитория
+prod-data/
+dist/
+*.exe
+*.zip
+*.asc
+__pycache__/
+*.pyc
+server/smgo
+server/smgo-*
