@@ -17,9 +17,20 @@ import (
 )
 
 // quoteIMAPString renders an IMAP quoted string.
+// Callers must pre-validate with checkIMAPText: CR/LF/NUL cannot appear in a
+// quoted string and would split the command line (cf. upstream GHSA-9cg5-w57w-g5f8).
 func quoteIMAPString(s string) string {
 	r := strings.NewReplacer(`\`, `\\`, `"`, `\"`)
 	return `"` + r.Replace(s) + `"`
+}
+
+// checkIMAPText rejects control characters that would break protocol framing
+// (parity with upstream MailSo EscapeString throwing on CR/LF/NUL in 3.2.0).
+func checkIMAPText(name, s string) error {
+	if strings.ContainsAny(s, "\r\n\x00") {
+		return fmt.Errorf("imapx: disallowed CR, LF or NUL in %s", name)
+	}
+	return nil
 }
 
 // readIMAPLine reads one CRLF-terminated line.
@@ -99,6 +110,12 @@ func scanQuoted(s string) (string, int, bool) {
 func LSUBSubscribed(conn config.Conn, login, pass string, globalVerify bool) (map[string]bool, error) {
 	if conn.Type != 1 {
 		return nil, fmt.Errorf("lsub: only implicit TLS supported")
+	}
+	if err := checkIMAPText("login", login); err != nil {
+		return nil, err
+	}
+	if err := checkIMAPText("password", pass); err != nil {
+		return nil, err
 	}
 	addr := net.JoinHostPort(conn.Host, fmt.Sprint(conn.Port))
 	verify := globalVerify
