@@ -3,6 +3,8 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 )
 
 // registerActions wires the action handlers. Phase 0/1 set.
@@ -78,11 +80,18 @@ func (s *Server) registerActions() {
 }
 
 // DoLogout clears the session and cookies.
+// PHP parity: logout MUST also revoke sign-me — otherwise trySignMe in
+// AppData immediately re-authenticates the user (found on VPS stand 2026-12-03).
 func (s *Server) DoLogout(c *Ctx) (any, error) {
 	if sess := s.sessions.FromRequest(c.R); sess != nil {
 		s.sessions.Delete(sess.ID)
+		if sess.Email != "" {
+			// revoke every stored sign-me token for this user
+			_ = os.RemoveAll(filepath.Dir(s.signMeFile(sess.Domain, sess.Login, "_")))
+		}
 	}
 	SetCookie(c.W, "smaccount", "0", -1, s.Cfg.CookieSameSite, s.cookieSecure(c.R))
+	SetCookie(c.W, signMeCookie, "0", -1, s.Cfg.CookieSameSite, s.cookieSecure(c.R))
 	return true, nil
 }
 
