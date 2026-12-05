@@ -276,6 +276,11 @@ func (cl *Client) FetchAllSearch(folder string, hideDeleted bool, extra *imap.Se
 		BodySection: []*imap.FetchItemBodySection{{
 			Specifier:    imap.PartSpecifierHeader,
 			HeaderFields: []string{"Authentication-Results", "X-DKIM-Authentication-Results"},
+			// MUST be PEEK: a non-PEEK body fetch makes the server report the
+			// implicitly-set \Seen in this very response (maddy does), so every
+			// message would look read in the list and the SPA would never send
+			// MessageSetSeen. PHP MailSo fetches with BODY.PEEK as well.
+			Peek: true,
 		}}}
 	cmd := cl.C.Fetch(sd.All, opts)
 	defer cmd.Close()
@@ -297,7 +302,10 @@ func (cl *Client) FetchRaw(folder string, uid uint32) (*imapclient.FetchMessageB
 	}
 	opts := &imap.FetchOptions{
 		UID: true, Envelope: true, Flags: true, InternalDate: true, RFC822Size: true,
-		BodySection: []*imap.FetchItemBodySection{{}},
+		// PEEK for PHP parity (MailSo reads via BODY.PEEK): \Seen must only be
+		// set explicitly (frontend MessageSetSeen / read_auto), never as a side
+		// effect of viewing or downloading the raw message.
+		BodySection: []*imap.FetchItemBodySection{{Peek: true}},
 	}
 	cmd := cl.C.Fetch(imap.UIDSetNum(imap.UID(uid)), opts)
 	defer cmd.Close()
