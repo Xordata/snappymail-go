@@ -14,8 +14,15 @@ import (
 
 // Send delivers msg bytes from envelope sender `from` to rcpts via the
 // domain SMTP conn block. user/pass are the SMTP credentials.
-func Send(c config.Conn, from string, rcpts []string, msg []byte, user, pass string, verify bool) error {
-	addr := fmt.Sprintf("%s:%d", c.Host, c.Port)
+// globalVerify is the application.ini fallback; the domain JSON
+// SMTP.ssl.verify_peer takes precedence (imapx.Dial parity — prod uses
+// SMTP.host=localhost with verify_peer=false).
+func Send(c config.Conn, from string, rcpts []string, msg []byte, user, pass string, globalVerify bool) error {
+	addr := net.JoinHostPort(c.Host, fmt.Sprint(c.Port))
+	verify := globalVerify
+	if c.SSL.VerifyPeer != nil {
+		verify = *c.SSL.VerifyPeer
+	}
 	tlsCfg := &tls.Config{ServerName: c.Host, MinVersion: tls.VersionTLS12}
 	if !verify {
 		tlsCfg.InsecureSkipVerify = true
