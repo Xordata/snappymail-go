@@ -47,24 +47,24 @@ func (s *Server) filtersPath(email string) string {
 // validateFilterRules enforces the shared contract (UI, script, storage).
 func validateFilterRules(rules []FilterRule) error {
 	if len(rules) > 200 {
-		return fmt.Errorf("too many rules (max 200)")
+		return fmt.Errorf("слишком много правил (максимум 200)")
 	}
 	for i, r := range rules {
-		where := fmt.Sprintf("rule %d", i+1)
+		where := fmt.Sprintf("правило %d", i+1)
 		if r.Name != "" && len(r.Name) > 100 {
-			return fmt.Errorf("%s: name too long", where)
+			return fmt.Errorf("%s: название слишком длинное (максимум 100 символов)", where)
 		}
 		folder := strings.TrimSpace(r.Folder)
 		if folder == "" || len(folder) > 200 {
-			return fmt.Errorf("%s: folder required (1..200 chars)", where)
+			return fmt.Errorf("%s: не указана папка назначения (1..200 символов)", where)
 		}
 		if strings.ContainsAny(folder, "\r\n\t\x00") || strings.HasPrefix(folder, "/") {
-			return fmt.Errorf("%s: invalid folder name", where)
+			return fmt.Errorf("%s: недопустимое имя папки", where)
 		}
 		conditions := 0
 		for _, v := range []string{r.From, r.To, r.Subject, r.Contains} {
 			if len(v) > 500 {
-				return fmt.Errorf("%s: condition value too long (max 500)", where)
+				return fmt.Errorf("%s: значение условия слишком длинное (максимум 500 символов)", where)
 			}
 		}
 		for _, v := range []string{r.From, r.To, r.Subject} {
@@ -74,17 +74,17 @@ func validateFilterRules(rules []FilterRule) error {
 		}
 		if r.Header != "" {
 			if !filterHeaderRe.MatchString(r.Header) {
-				return fmt.Errorf("%s: invalid header name", where)
+				return fmt.Errorf("%s: недопустимое имя заголовка", where)
 			}
 			if r.Contains == "" {
-				return fmt.Errorf("%s: header rule needs contains", where)
+				return fmt.Errorf("%s: для правила по заголовку нужно значение в «Содержит»", where)
 			}
 			conditions++
 		} else if r.Contains != "" {
-			return fmt.Errorf("%s: contains without header", where)
+			return fmt.Errorf("%s: «Содержит» без имени заголовка", where)
 		}
 		if conditions == 0 {
-			return fmt.Errorf("%s: no conditions", where)
+			return fmt.Errorf("%s: не заполнено ни одно условие — введите подстроку в «Содержит»", where)
 		}
 	}
 	return nil
@@ -234,7 +234,7 @@ function render(){
    '<button data-a=del class=del title="удалить">&#10005;</button></td>';
   tr.addEventListener('change',function(e){
    var k=e.target.dataset.k;if(!k)return;
-   if(k==='field'){var v=e.target.value;delete r.from;delete r.to;delete r.subject;delete r.header;delete r.contains;if(v==='header'){r.header='';r.contains=''}else{r[v]=''}tr.querySelector('[data-k=val]').value='';tr.querySelector('[data-k=header]').disabled=(v!=='header')}
+   if(k==='field'){var v=e.target.value,cur=tr.querySelector('[data-k=val]').value;delete r.from;delete r.to;delete r.subject;delete r.header;delete r.contains;var hi=tr.querySelector('[data-k=header]');if(v==='header'){r.header='';r.contains=cur;hi.value='';hi.disabled=false}else{r[v]=cur;hi.value='';hi.disabled=true}}
    else if(k==='seen'){r.seen=e.target.checked}
    else if(k==='folder'){r.folder=e.target.value}
    else if(k==='name'){r.name=e.target.value}
