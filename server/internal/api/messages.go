@@ -592,6 +592,46 @@ func decodeCharset(body []byte, cs string) []byte {
 	return out
 }
 
+// headerCollection serializes the top-level header block into the PHP wire
+// shape: {"@Object":"Collection/MimeHeaderCollection","@Collection":
+// [{"@Object":"Object/MimeHeader","name":...,"value":...}]}, wire order
+// preserved (PHP HeaderCollection is an ordered list). The 3.3.1 frontend
+// reads List-Unsubscribe/List-Unsubscribe-Post/X-Virus via valueByName on
+// this collection — a plain map would revive as empty and hide the
+// unsubscribe button. (PHP also emits per-header `parameters`; the frontend
+// never reads them here, so they are omitted.)
+func headerCollection(raw []byte) map[string]any {
+	type hd struct {
+		Object string `json:"@Object"`
+		Name   string `json:"name"`
+		Value  string `json:"value"`
+	}
+	list := []hd{}
+	rest := raw
+	for {
+		var line []byte
+		if i := bytes.Index(rest, []byte("\r\n")); i >= 0 {
+			line, rest = rest[:i], rest[i+2:]
+		} else {
+			line, rest = rest, nil
+		}
+		if len(line) == 0 {
+			break
+		}
+		if (line[0] == ' ' || line[0] == '\t') && len(list) > 0 {
+			list[len(list)-1].Value += " " + strings.TrimSpace(string(line))
+			continue
+		}
+		if c := bytes.IndexByte(line, ':'); c > 0 {
+			list = append(list, hd{"Object/MimeHeader", string(line[:c]), strings.TrimSpace(string(line[c+1:]))})
+		}
+	}
+	return map[string]any{
+		"@Object":     "Collection/MimeHeaderCollection",
+		"@Collection": list,
+	}
+}
+
 func (s *Server) DoMessage(c *Ctx) (any, error) {
 	acc, err := c.requireAccount()
 	if err != nil {
@@ -689,10 +729,7 @@ func (s *Server) DoMessage(c *Ctx) (any, error) {
 		flags = append(flags, string(f))
 	}
 
-	headers := map[string]string{}
-	for k, v := range mh {
-		headers[strings.ToLower(k)] = strings.Join(v, ", ")
-	}
+	headers := headerCollection(raw)
 
 	subject, messageID, inReplyTo := dec2047(mh.Get("Subject")), mh.Get("Message-ID"), mh.Get("In-Reply-To")
 	var from, to, cc, bcc, sender, replyTo []*mail.Address
