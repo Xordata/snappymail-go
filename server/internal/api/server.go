@@ -104,7 +104,7 @@ func (s *Server) isServiceName(seg string) bool {
 	switch strings.ToLower(seg) {
 	case "json", "appdata", "adminappdata", "lang", "ping", "css",
 		"upload", "uploadcontacts", "uploadbackground", "plugins", "proxyexternal",
-		"raw", "backup", "cspreport", "mailto", "test", "sso":
+		"raw", "backup", "cspreport", "mailto", "test", "sso", "filters":
 		return true
 	}
 	return seg == s.Cfg.AdminPanelKey
@@ -196,6 +196,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(s.Assets.CompilePluginsJS()))
 	case "proxyexternal":
 		s.handleProxyExternal(w, r, segs)
+	case "filters":
+		s.handleFiltersPage(w, r)
 	case "raw":
 		s.handleRaw(w, r, segs)
 	case "backup":

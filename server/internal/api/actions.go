@@ -40,6 +40,8 @@ func (s *Server) registerActions() {
 	s.Register("IdentityDelete", s.DoIdentityDelete)
 	s.Register("AttachmentsActions", s.DoAttachmentsActions)
 	s.Register("PluginChangePassword", s.DoPluginChangePassword)
+	s.Register("FiltersList", s.DoFiltersList)
+	s.Register("FiltersSave", s.DoFiltersSave)
 	s.Register("SMimeGetCertificates", s.DoSMimeGetCertificates)
 	s.Register("SMimeCreateCertificate", s.DoSMimeCreateCertificate)
 	s.Register("SMimeExportPrivateKey", s.DoSMimeExportPrivateKey)
