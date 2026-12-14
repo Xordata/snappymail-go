@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"smgo/internal/cryptx"
@@ -27,17 +28,18 @@ type resultWithExtras struct {
 }
 
 // secureFileName mirrors MailSo\Base\Utils::SecureFileName.
+// GHSA-m3v9-gh63-3jc8 backport (upstream 3.3.1): injective "#<hex>-" encoding
+// of replaced runs — "alice+tag" and "alice-tag" no longer share a directory.
+var (
+	secureCtrlReAPI = regexp.MustCompile(`[\pC]+`)
+	secureRunReAPI  = regexp.MustCompile(`[|\\?*<":>+[\]/&]+`)
+)
+
 func secureFileName(s string) string {
-	return strings.Map(func(r rune) rune {
-		switch r {
-		case '|', '\\', '?', '*', '<', '"', ':', '>', '+', '[', ']', '/', '&':
-			return '-'
-		}
-		if r < 0x20 || r == 0x7f {
-			return '-'
-		}
-		return r
-	}, s)
+	s = secureCtrlReAPI.ReplaceAllString(s, "")
+	return secureRunReAPI.ReplaceAllStringFunc(s, func(m string) string {
+		return "#" + hex.EncodeToString([]byte(m)) + "-"
+	})
 }
 
 func (s *Server) additionalAccountsPath(mainDir string) string {

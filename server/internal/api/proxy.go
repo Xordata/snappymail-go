@@ -18,8 +18,28 @@ import (
 // resolve to public unicast IPs only (no private/loopback/link-local/metadata).
 
 func publicUnicastIP(ip net.IP) bool {
+	// GHSA-c7cr-pr8h-mpp5 class hardening: unwrap the well-known NAT64 prefix
+	// 64:ff9b::/96 (RFC 6052) so an internal IPv4 target cannot hide behind an
+	// IPv6 address. Go's To4() already normalizes ::ffff:a.b.c.d and ::a.b.c.d
+	// for the Is* checks below.
+	if u := unwrapNAT64(ip); u != nil {
+		ip = u
+	}
 	return ip.IsGlobalUnicast() && !ip.IsPrivate() && !ip.IsLoopback() &&
 		!ip.IsLinkLocalUnicast() && !ip.IsLinkLocalMulticast() && !ip.IsUnspecified()
+}
+
+var nat64WellKnown *net.IPNet
+
+func init() {
+	_, nat64WellKnown, _ = net.ParseCIDR("64:ff9b::/96")
+}
+
+func unwrapNAT64(ip net.IP) net.IP {
+	if len(ip) != 16 || !nat64WellKnown.Contains(ip) {
+		return nil // plain v4 literal or outside the well-known prefix
+	}
+	return ip[12:16]
 }
 
 func publicIPs(host string) []net.IP {

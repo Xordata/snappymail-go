@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -212,17 +213,20 @@ func LoadSalt(dataDir string) (string, error) {
 
 // securePathPart mirrors MailSo Base\Utils::SecureFileName (PHP applies it to
 // domain, email and storage keys when building storage paths — FileStorage.php).
+// GHSA-m3v9-gh63-3jc8 backport (upstream 3.3.1): replaced runs are encoded as
+// "#<hex>-" instead of a single "-", so "alice+tag" and "alice-tag" no longer
+// collide into one storage directory. Names without special chars are unchanged,
+// so existing PHP-written storage stays reachable.
+var (
+	secureCtrlRe = regexp.MustCompile(`[\pC]+`)
+	secureRunRe  = regexp.MustCompile(`[|\\?*<":>+[\]/&]+`)
+)
+
 func securePathPart(s string) string {
-	return strings.Map(func(r rune) rune {
-		switch r {
-		case '|', '\\', '?', '*', '<', '"', ':', '>', '+', '[', ']', '/', '&':
-			return '-'
-		}
-		if r < 0x20 || r == 0x7f {
-			return '-'
-		}
-		return r
-	}, s)
+	s = secureCtrlRe.ReplaceAllString(s, "")
+	return secureRunRe.ReplaceAllStringFunc(s, func(m string) string {
+		return "#" + hex.EncodeToString([]byte(m)) + "-"
+	})
 }
 
 // StorageDir returns the user storage root for a domain ("__nobody__" if empty).
