@@ -220,26 +220,26 @@ function render(){
  var tb=document.getElementById('rules');tb.innerHTML='';
  rules.forEach(function(r,i){
   var tr=document.createElement('tr');tr.className='rule';
-  var field=r.header?'header':(r.from?'from':(r.to?'to':'subject'));
-  var val=r.header?'':(r.from||r.to||r.subject||'');
+  var field=('header' in r)?'header':(('from' in r)?'from':(('to' in r)?'to':'subject'));
+  var val=field==='header'?(r.contains||''):(r[field]||'');
   tr.innerHTML='<td>'+(i+1)+'</td>'+
    '<td class=name><input data-k=name value="'+esc(r.name)+'" placeholder="название"></td>'+
    '<td class=cond><select data-k=field>'+FIELDS.map(function(f){
       return '<option value='+f[0]+(f[0]==field?' selected':'')+'>'+f[1]+'</option>'}).join('')+'</select></td>'+
-   '<td class=val><input data-k=val value="'+esc(r.header?r.contains:val)+'" placeholder="подстрока (регистронезависимо)"></td>'+
-   '<td><input data-k=header value="'+esc(r.header||'')+'" placeholder="напр. X-Spam" '+(r.header?'':'disabled')+'></td>'+
+   '<td class=val><input data-k=val value="'+esc(val)+'" placeholder="подстрока (регистронезависимо)"></td>'+
+   '<td><input data-k=header value="'+esc(r.header||'')+'" placeholder="напр. X-Spam" '+(field==='header'?'':'disabled')+'></td>'+
    '<td class=fld><input data-k=folder value="'+esc(r.folder)+'" placeholder="Junk"></td>'+
    '<td><label class=seen><input type=checkbox data-k=seen '+(r.seen?'checked':'')+'>отм.</label></td>'+
    '<td class=ops><button data-a=up title="выше">&#8593;</button><button data-a=down title="ниже">&#8595;</button> '+
    '<button data-a=del class=del title="удалить">&#10005;</button></td>';
   tr.addEventListener('change',function(e){
    var k=e.target.dataset.k;if(!k)return;
-   if(k==='field'){if(e.target.value==='header'){r.header=r.header||'';r.contains=r.contains||''}else{delete r.header;delete r.contains;r.from='';r.to='';r.subject='';r[k==='from'?'from':k==='to'?'to':'subject']='';render()}}
+   if(k==='field'){var v=e.target.value;delete r.from;delete r.to;delete r.subject;delete r.header;delete r.contains;if(v==='header'){r.header='';r.contains=''}else{r[v]=''}tr.querySelector('[data-k=val]').value='';tr.querySelector('[data-k=header]').disabled=(v!=='header')}
    else if(k==='seen'){r.seen=e.target.checked}
    else if(k==='folder'){r.folder=e.target.value}
    else if(k==='name'){r.name=e.target.value}
    else if(k==='header'){r.header=e.target.value}
-   else if(k==='val'){if(r.header)r.contains=e.target.value;else{r.from='';r.to='';r.subject='';r[e.target.parentNode.querySelector('[data-k=field]').value]=e.target.value}}
+   else if(k==='val'){var f=e.target.closest('tr').querySelector('[data-k=field]').value;if(f==='header'){r.contains=e.target.value}else{delete r.from;delete r.to;delete r.subject;delete r.header;delete r.contains;r[f]=e.target.value}}
   });
   tr.querySelector('[data-a=up]').onclick=function(){if(i>0){rules.splice(i-1,0,rules.splice(i,1)[0]);render()}};
   tr.querySelector('[data-a=down]').onclick=function(){if(i<rules.length-1){rules.splice(i+1,0,rules.splice(i,1)[0]);render()}};
