@@ -93,13 +93,39 @@ var queryBoolKeys = map[string]bool{"ATTACHMENT": true, "FLAGGED": true, "UNFLAG
 // array values joined with ',', last value wins).
 func parseQuerySearch(s string) *skvMap {
 	res := newSkvMap()
-	vals, err := url.ParseQuery(s)
-	if err != nil {
+	if s == "" {
 		return res
 	}
-	for name, arr := range vals {
-		name = strings.ToUpper(name)
-		value := strings.Join(arr, ",")
+	// PHP parity: $_GET preserves query-string order, and the EMAIL handler
+	// unsets FROM/TO during the ordered foreach. url.Values is a Go map —
+	// iterating it randomizes processing order (flaky EMAIL/FROM precedence),
+	// so parse sequentially and group duplicates.
+	order := make([]string, 0, 8)
+	vals := make(map[string][]string)
+	for _, pair := range strings.Split(s, "&") {
+		if pair == "" {
+			continue
+		}
+		k, v := pair, ""
+		if i := strings.IndexByte(pair, '='); i >= 0 {
+			k, v = pair[:i], pair[i+1:]
+		}
+		kd, err := url.QueryUnescape(k)
+		if err != nil {
+			continue
+		}
+		vd, err := url.QueryUnescape(v)
+		if err != nil {
+			vd = v
+		}
+		name := strings.ToUpper(kd)
+		if _, seen := vals[name]; !seen {
+			order = append(order, name)
+		}
+		vals[name] = append(vals[name], vd)
+	}
+	for _, name := range order {
+		value := strings.Join(vals[name], ",")
 		if name == "DATE" {
 			value = strings.TrimRight(value, "/") + "/"
 		}
