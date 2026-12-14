@@ -16,7 +16,7 @@
 ## Кратко
 
 ```
-smgo — это SnappyMail 3.0.1 без PHP: тот же фронтенд, тот же data-каталог,
+smgo — это SnappyMail без PHP: тот же фронтенд (бандл 3.3.1), тот же data-каталог,
 тот же application.ini, один Go-бинарник вместо nginx+PHP-FPM.
 ```
 

@@ -1,5 +1,11 @@
 # SnappyMail 3.0.1 → Go: мастер-инвентарь и стратегия порта
 
+> **Примечание (14.12.2026):** инвентарь исторически снят с pristine 3.0.1 и остаётся
+> описанием именно его контрактов (порт делался против 3.0.1). Поставляемый статический
+> бандл обновлён до **3.3.1** (security-релиз upstream): PHP-экшены идентичны, переименованные
+> в 3.3.x JS-вызовы (`PGPKeys`, `StoredPGPKeys`, `GnupgKeys`, `SMimeCertificates`) закрыты
+> алиасами в Go, добавлен `MessageUnsubscribe` (RFC 8058). Актуальный статус — README/wiki.
+
 Дата: 2026-11-16. Источник: `U:\AISess\snappymail\snappymail\v\3.0.1` (pristine 3.0.1), боевые данные: `Z:\data`.
 Разделы: [01 API](01-api-actions.md) · [02 ядро](02-core-libraries.md) · [02b Go-стратегия библиотек](02b-libraries-go-strategy.md) · [03 конфиг/хранилища](03-config-providers.md) · [04 фронтенд](04-frontend.md) · [05 админка/плагины](05-admin-plugins-integrations.md)
 

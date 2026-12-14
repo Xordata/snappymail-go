@@ -1,8 +1,8 @@
-# smgo — порт SnappyMail 3.0.1 с PHP на Go
+# smgo — порт SnappyMail с PHP на Go
 
-Полнофункциональный переписанный **бэкенд** веб-почты [SnappyMail 3.0.1](https://github.com/the-djmaze/snappymail) на Go. Фронтенд (Knockout.js SPA из оригинального релиза) используется **без изменений** — Go-сервер один в один воспроизводит JSON-API контракт PHP-версии, читает и пишет те же файлы данных, и совместим с живой PHP-установкой в обе стороны.
+Полнофункциональный переписанный **бэкенд** веб-почты [SnappyMail](https://github.com/the-djmaze/snappymail) на Go. Фронтенд (Knockout.js SPA из оригинального релиза) используется почти без изменений — Go-сервер один в один воспроизводит JSON-API контракт PHP-версии, читает и пишет те же файлы данных, и совместим с живой PHP-установкой в обе стороны.
 
-> Статус: порт завершён 17.11.2026, проведён полный security-аудит. На боевом сервере ещё **не развёрнут** (стенд). Использовать в проде после ревью владельцем.
+> Статус: порт завершён 17.11.2026, проведён полный security-аудит. 14.12.2026 добавлены фильтры доставки (Go-расширение поверх maddy `imap_filter`) и статический бандл обновлён **3.0.1 → 3.3.1** (security-релиз upstream). Контракты API снимались с 3.0.1; переименования экшенов в 3.3.x закрыты алиасами. На боевом сервере Go-стенд (`mail.xor.world/mail-go`), PHP-прод — основной до `mail.xor.world/mail`.
 
 ## Что это и зачем
 
@@ -14,12 +14,12 @@
 | **Совместимость данных** | Тот же `data/`: `application.ini` (round-trip побайтно), `SALT.php`/`APP_SALT`, `.cryptkey` (sodium XChaCha20 + чтение PHP-шифров aes-128-cfb8), layout `storage/<domain>/<user>/`, SQLite-адресная книга PHP-схемы |
 | **Лицензия** | AGPL-3.0 (см. ниже) |
 
-Не портировано **сознательно**: рантайм PHP-плагинов (единственный боевой плагин `change-password` реализован нативно), Sieve/ManageSieve (в инфраструктуре нет сервера sieve — maddy не слушает 4190), PHP-установщик (конфиг управляется файлом/админкой), календаря в 3.0.1 нет (Sabre — только vCard).
+Не портировано **сознательно**: рантайм PHP-плагинов (единственный боевой плагин `change-password` реализован нативно), Sieve/ManageSieve (в инфраструктуре нет сервера sieve — maddy не слушает 4190; вместо него собственные фильтры доставки, см. ниже), PHP-установщик (конфиг управляется файлом/админкой), календаря нет (Sabre — только vCard).
 
 ## Архитектура
 
 ```
-Браузер (Knockout SPA из релиза SnappyMail 3.0.1, не модифицирован)
+Браузер (Knockout SPA из релиза SnappyMail 3.3.1 + минимальные idempotent-патчи, см. «Статический бандл»)
    │  HTTPS
 nginx ──/mail/──► smgo (Go)
                    ├─ ?/Json/&q[]=…  POST Action=…  (100 действий + админка ?admin)
@@ -76,11 +76,11 @@ nginx ──/mail/──► smgo (Go)
 - **Go 1.26.4** portable-тулчейн. Зависимости: `emersion/go-imap` v2 + `go-smtp`, `ProtonMail/go-crypto` (OpenPGP), `modernc.org/sqlite` (чистый Go, без cgo), `golang.org/x/crypto` (bcrypt/sodium), `golang.org/x/image` (webp).
 - **Python 3.14** stdlib-харнессы (urllib + imaplib) — все security-тесты и API-регрессы; **Go-хелперы** `cmd/imapappend`, `cmd/imapdump` (IMAP APPEND/FETCH — python TLS к продакшн-хосту блокируется локальным фильтром).
 - **openssl 3.5.5**, **GnuPG** (CLI-обёртки портируемых протоколов S/MIME и PGP), **curl**, **gh CLI**.
-- Исходники истины: `snappymail v3.0.1` release zip (sha256 `ebafc43a…9ffdde`), копия боевого `data/`-каталога.
+- Исходники истины: `snappymail v3.0.1` release zip (sha256 `ebafc43a…9ffdde`) — контракты порта; `v3.3.1` release zip — текущий поставляемый статический бандл; копия боевого `data/`-каталога.
 
 ## Сборка и запуск (быстрый старт)
 
-Требования: Go ≥ 1.24; дистрибутив SnappyMail **3.0.1** (только статика фронтенда — PHP не нужен); каталог данных `data/` (можно скопировать с живой PHP-установки).
+Требования: Go ≥ 1.24; дистрибутив SnappyMail **3.3.1** (только статика фронтенда — PHP не нужен; 3.0.1 тоже поддерживается, Go-сервер выбирает максимальную версию каталога `snappymail/v/<версия>`); каталог данных `data/` (можно скопировать с живой PHP-установки).
 
 ```bash
 cd server
@@ -97,7 +97,7 @@ go build -o smgo ./cmd/server
 ```
 server/            Go-модуль smgo (56 файлов, ~17.7k LOC)
   cmd/server       — точка входа (флаги выше)
-  cmd/imapappend, imapdump, capdump, genhash, lsubprobe, searchprobe — тестовые хелперы
+  cmd/imapappend, imapdump, capdump, genhash, lsubprobe, searchprobe, fprobe, unsubprobe — тестовые хелперы
   internal/api     — HTTP-слой: диспетчер, 100 действий, CSP/SecFetch, raw-маршруты
   internal/imapx smtpx cryptx gpgx smimex contacts config assets — домены
 docs/inventory/    12 документов инвентаризации и аудита (PHP-контракты, статусы фаз,
@@ -108,9 +108,23 @@ tests/security/    8 живых security-харнессов (XSS/SQLi/traversal/
 wiki/              исходники страниц wiki (зеркало)
 ```
 
+## Статический бандл и его патчи
+
+Поставляемый фронтенд — **SnappyMail 3.3.1** (security-релиз upstream от 09.12.2026: закрывает GHSA-63mh, GHSA-pj4h, GHSA-m3v9, GHSA-c7cr). Контракты API порта снимались с 3.0.1; переименованные в 3.3.x экшены (`PGPKeys`, `StoredPGPKeys`, `GnupgKeys`, `SMimeCertificates`) зарегистрированы алиасами, `MessageUnsubscribe` (RFC 8058, новый в 3.3.1) реализован на Go (`internal/api/unsubscribe.go`, SSRF-защита через `proxyDial`).
+
+Все правки статики — idempotent-скрипты в `server/scripts/` (перезапускать после каждой смены бандла):
+
+| Скрипт | Назначение | Нужен для 3.3.1? |
+|---|---|---|
+| `patch_xss_foldername.py` | XSS в попапе «Clear folder» (бэкпорт ab2dad6cc8) | нет — исправлено upstream |
+| `patch_ghsa_331.py` | бэкпорт 4 GHSA-фикс в 3.0.1 | нет — 3.3.1 и есть фикс-релиз |
+| `patch_filters_settings.py` | панель «Фильтры» в настройках (iframe на `?/Filters/`) + пересборка `.gz/.br`/`sri.json` | **да** (паттерны 3.0.1 и 3.3.1 встроены) |
+
+Порядок для 3.0.1-бандла (наследие): xss → ghsa → filters; для 3.3.1 — только filters.
+
 ## Известные особенности и upstream-наследие
 
-- `dangerDescHtml` (имя IMAP-папки подставляется в html-биндинг фронта) и session fixation — **унаследованы от PHP 3.0.1 один в один**, не регрессы порта; детали в `docs/inventory/10-security-audit.md`.
+- `dangerDescHtml` (имя IMAP-папки в html-биндинге фронта) — унаследовано от PHP 3.0.1, **исправлено** бэкпортом/в 3.3.1 upstream; детали в `docs/inventory/10-security-audit.md`.
 - Мелкие косметические ini-параметры (список в wiki «Параметры application.ini») парсятся и round-trip'ятся, но влияют на поведение через дефолты.
 - Фронтенд-бандл в репозиторий **не включён** (скачивается с релиза SnappyMail).
 

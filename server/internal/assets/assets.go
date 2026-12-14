@@ -15,8 +15,8 @@ import (
 // Assets is rooted at the release directory (contains snappymail/v/<ver>/).
 type Assets struct {
 	Root       string // e.g. U:\AISess\snappymail
-	VersionDir string // e.g. U:\AISess\snappymail\snappymail\v\3.0.1
-	Version    string // 3.0.1
+	VersionDir string // e.g. U:\AISess\snappymail\snappymail\v\3.3.1
+	Version    string // 3.3.1
 	WebPath    string // "/"
 	SRI        map[string]string
 	Plugins    []*PluginAsset // natively-supported plugin frontends
@@ -32,7 +32,33 @@ func New(root string) (*Assets, error) {
 	if len(entries) == 0 {
 		return nil, fmt.Errorf("no version dir under %s", vroot)
 	}
-	a.Version = entries[0].Name()
+	// pick the HIGHEST version dir (3.3.1 > 3.0.1); plain lexical sort of
+	// dotted numeric components, PHP/Go upgrade path keeps old dirs around.
+	best := entries[0].Name()
+	vnum := func(s string) [4]int {
+		var v [4]int
+		var p int
+		for i := 0; i < len(s) && p < 4; i++ {
+			if s[i] >= '0' && s[i] <= '9' {
+				v[p] = v[p]*10 + int(s[i]-'0')
+			} else if s[i] == '.' {
+				p++
+			}
+		}
+		return v
+	}
+	for _, e := range entries[1:] {
+		a, b := vnum(e.Name()), vnum(best)
+		for i := range a {
+			if a[i] != b[i] {
+				if a[i] > b[i] {
+					best = e.Name()
+				}
+				break
+			}
+		}
+	}
+	a.Version = best
 	a.VersionDir = filepath.Join(vroot, a.Version)
 
 	if b, err := os.ReadFile(a.VersionPath("static/sri.json")); err == nil {

@@ -2,6 +2,8 @@
 """Backport two GHSA security fixes (upstream v3.3.1) into the shipped 3.0.1
 static bundle, mirroring the mechanism of patch_xss_foldername.py.
 
+LEGACY (с 14.12.2026): не требуется для бандла 3.3.1 — 3.3.1 и есть фикс-релиз.
+
 1. GHSA-63mh-fhjg-6288 (XSS in mail addresses, upstream b13e9c319):
    EmailModel.toLine() ends with `return result || name;` — when the From
    header parses to an empty email (angle brackets escaped with backslashes),

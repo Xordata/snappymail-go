@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Add a "Filters" entry to the user Settings menu (after Folders) in the
-shipped 3.0.1 bundle, embedding the Go-side delivery-filter editor
+shipped bundle (3.0.1 or 3.3.1 — minified patterns per version, auto-detected),
+embedding the Go-side delivery-filter editor
 (?/Filters/) as an iframe pane. Idempotent; mirrors patch_ghsa_331.py.
 
 Mechanism:
@@ -21,7 +22,35 @@ from pathlib import Path
 import brotli
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else r"U:\AISess\snappymail")
-VER = "3.0.1"
+
+# Per-version minified contexts (SettingsCapa alias and label expression
+# differ between releases; readable app.js patterns are stable).
+MIN_PATTERNS = {
+    "3.0.1": {
+        "push": ('push(UserSettingsFolders),I("Themes")',
+                 'push(UserSettingsFolders),e.push(UserSettingsDeliveryFilters),I("Themes")'),
+        "label": ('e!==UserSettingsAccounts||I("AdditionalAccounts")?0:"SETTINGS_ACCOUNTS/LEGEND_IDENTITIES"',
+                  'e===UserSettingsDeliveryFilters?"SETTINGS_LABELS/FILTERS":e!==UserSettingsAccounts||I("AdditionalAccounts")?0:"SETTINGS_ACCOUNTS/LEGEND_IDENTITIES"'),
+    },
+    "3.3.1": {
+        "push": ('push(UserSettingsFolders),L("Themes")',
+                 'push(UserSettingsFolders),e.push(UserSettingsDeliveryFilters),L("Themes")'),
+        "label": ('e!==UserSettingsAccounts||L("AdditionalAccounts")?0:"SETTINGS_ACCOUNTS/LEGEND_IDENTITIES"',
+                  'e===UserSettingsDeliveryFilters?"SETTINGS_LABELS/FILTERS":e!==UserSettingsAccounts||L("AdditionalAccounts")?0:"SETTINGS_ACCOUNTS/LEGEND_IDENTITIES"'),
+    },
+}
+
+def detect_version() -> str:
+    vroot = ROOT / "snappymail" / "v"
+    vers = sorted((d.name for d in vroot.iterdir() if d.is_dir()),
+                  key=lambda s: [int(x) for x in s.split(".") if x.isdigit()])
+    if not vers:
+        sys.exit("FATAL: no version dirs under " + str(vroot))
+    return vers[-1]
+
+VER = detect_version()
+if VER not in MIN_PATTERNS:
+    sys.exit(f"FATAL: min patterns for {VER} unknown — add to MIN_PATTERNS")
 JS_DIR = ROOT / "snappymail" / "v" / VER / "static" / "js"
 TPL = ROOT / "snappymail" / "v" / VER / "app" / "templates" / "Views" / "User" / "SettingsDeliveryFilters.html"
 
@@ -44,12 +73,6 @@ APP_LABEL_NEW = "(item === UserSettingsDeliveryFilters ? 'SETTINGS_LABELS/FILTER
 
 MIN_CLASS_OLD = "class UserSettingsFolders{"
 MIN_CLASS_NEW = 'class UserSettingsDeliveryFilters{constructor(){this.filtersUrl=window.location.pathname+"?/Filters/"}}' + MIN_CLASS_OLD
-
-MIN_PUSH_OLD = "push(UserSettingsFolders),I(\"Themes\")"
-MIN_PUSH_NEW = "push(UserSettingsFolders),e.push(UserSettingsDeliveryFilters),I(\"Themes\")"
-
-MIN_LABEL_OLD = 'e!==UserSettingsAccounts||I("AdditionalAccounts")?0:"SETTINGS_ACCOUNTS/LEGEND_IDENTITIES"'
-MIN_LABEL_NEW = 'e===UserSettingsDeliveryFilters?"SETTINGS_LABELS/FILTERS":' + MIN_LABEL_OLD
 
 TPL_BODY = (
     '<iframe data-bind="attr: { src: filtersUrl }" title="Filters" loading="lazy" '
@@ -89,9 +112,10 @@ def main() -> None:
     app_js.write_text(src, "utf-8")
 
     src = min_js.read_text("utf-8")
+    mp = MIN_PATTERNS[VER]
     src = patch_once(src, MIN_CLASS_OLD, MIN_CLASS_NEW, "app.min.js class", MARK)
-    src = patch_once(src, MIN_PUSH_OLD, MIN_PUSH_NEW, "app.min.js push", "e.push(UserSettingsDeliveryFilters)")
-    src = patch_once(src, MIN_LABEL_OLD, MIN_LABEL_NEW, "app.min.js label", 'e===UserSettingsDeliveryFilters?"SETTINGS_LABELS/FILTERS"')
+    src = patch_once(src, mp["push"][0], mp["push"][1], "app.min.js push", "e.push(UserSettingsDeliveryFilters)")
+    src = patch_once(src, mp["label"][0], mp["label"][1], "app.min.js label", 'e===UserSettingsDeliveryFilters?"SETTINGS_LABELS/FILTERS"')
     min_js.write_text(src, "utf-8")
 
     if not TPL.exists() or TPL.read_text("utf-8") != TPL_BODY:

@@ -2,6 +2,8 @@
 """Patch GHSA-q76m-wrw4-pc7q (Stored XSS via IMAP folder name) into the
 shipped 3.0.1 static bundle, mirroring upstream commit ab2dad6cc8 (v3.2.0).
 
+LEGACY (с 14.12.2026): не требуется для бандла 3.3.1 — исправлено upstream.
+
 Upstream fix: encodeHtml() the folder localName before i18n substitution in
 View/Popup/FolderClear (dangerDescHtml). We ship the built bundle, so we patch
 both static/js/app.js (readable) and static/js/min/app.min.js (served),
