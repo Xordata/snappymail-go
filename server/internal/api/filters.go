@@ -91,8 +91,11 @@ func validateFilterRules(rules []FilterRule) error {
 }
 
 func (s *Server) DoFiltersList(c *Ctx) (any, error) {
-	if s.filtersDir() == "" || c.Acc == nil {
+	if s.filtersDir() == "" {
 		return false, nil
+	}
+	if c.Acc == nil {
+		return nil, &APIError{NotifInvalidToken, "authentication required"}
 	}
 	data, err := os.ReadFile(s.filtersPath(c.Acc.Email))
 	if os.IsNotExist(err) {
@@ -109,8 +112,11 @@ func (s *Server) DoFiltersList(c *Ctx) (any, error) {
 }
 
 func (s *Server) DoFiltersSave(c *Ctx) (any, error) {
-	if s.filtersDir() == "" || c.Acc == nil {
+	if s.filtersDir() == "" {
 		return false, nil
+	}
+	if c.Acc == nil {
+		return nil, &APIError{NotifInvalidToken, "authentication required"}
 	}
 	raw, ok := c.P["rules"]
 	if !ok {
@@ -155,7 +161,9 @@ func (s *Server) handleFiltersPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("X-Frame-Options", "DENY")
+	// SAMEORIGIN: the page is embedded as an iframe in the SPA settings pane
+	// (SettingsDeliveryFilters). Same-origin only — no external framing.
+	w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 	w.Header().Set("Content-Security-Policy",
 		"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'")
 	w.Write([]byte(filtersPageHTML))
@@ -198,7 +206,7 @@ code{background:var(--row);padding:1px 4px;border-radius:4px}
 <button id=save class=pri>Сохранить</button>
 <span id=status></span>
 </div>
-<p class=hint>Порядок важен: сообщения проверяются сверху вниз. Подпапки указываются через <code>/</code> (например <code>Finance/Receipts</code>) — папка должна существовать в ящике или создаваться сервером.</p>
+<p class=hint>Порядок важен: сообщения проверяются сверху вниз. Подпапки указываются через <code>/</code> (например <code>Finance/Receipts</code>) — папка-назначение должна существовать в ящике заранее: maddy не создаёт вложенные папки и молча кладёт письмо в INBOX. Плюс-адреса (<code>f+tag@</code>) в конверте получателя maddy урезает до аккаунта, поэтому правило по <code>Кому</code> матчится по заголовку To.</p>
 <script>
 var rules=[];
 function tok(){return fetch('?/AppData/').then(function(r){return r.json()}).then(function(d){return (d.System&&d.System.token)||''})}
@@ -244,7 +252,6 @@ document.getElementById('save').onclick=function(){
  act('FiltersSave',{rules:rules}).then(function(d){
   status(d.Result===true?'Сохранено.':'Ошибка: '+(d.message||JSON.stringify(d)))}).catch(function(e){status('Сбой сети: '+e)})};
 act('FiltersList',{}).then(function(d){
- if(d.Result===false){status('Фильтры отключены на сервере ([labs] filters_dir не задан); редактирование недоступно');return}
- if(d.message){status('Не удалось загрузить: '+d.message+' — войдите в вебмейл и обновите страницу');return}
+ if(d.Result===false){status(d.message?('Не удалось загрузить: '+d.message+' — войдите в вебмейл и обновите страницу'):'Фильтры отключены на сервере ([labs] filters_dir не задан); редактирование недоступно');return}
  rules=d.Result||[];render();status('Загружено правил: '+rules.length)}).catch(function(e){status('Сбой загрузки: '+e)});
 </script></body></html>`
